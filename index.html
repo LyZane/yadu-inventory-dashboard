@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f6f9" />
+    <meta name="description" content="亚都全仓库存总览，统一查看各仓库 SKU 库存、动销与库存趋势。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23155eef'/%3E%3Cpath d='M10 28V19M20 28V11M30 28V15' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <title>亚都库存看板 · 全仓库存总览</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="site-header">
+        <div class="header-inner">
+          <a class="brand" href="./" aria-label="亚都库存看板首页">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="m4 7 8-4 8 4v10l-8 4-8-4V7Z"/><path d="m4 7 8 4 8-4M12 11v10M8 5l8 4"/></svg>
+            </span>
+            <span><strong>亚都库存看板</strong><small>YADU INVENTORY</small></span>
+          </a>
+          <div class="header-actions">
+            <div class="sync-info"><span class="sync-dot"></span><span id="stock-updated">正在读取库存数据</span></div>
+            <button class="button button-primary" id="export-button" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v5h14v-5"/></svg>
+              导出 Excel
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-shell">
+        <section class="page-heading" aria-labelledby="page-title">
+          <div>
+            <div class="eyebrow">GLOBAL INVENTORY OVERVIEW</div>
+            <h1 id="page-title">全仓库存总览</h1>
+            <p>统一查看所有分仓库存与动销，快速定位缺货和补货优先级。</p>
+          </div>
+          <div class="heading-meta" id="sales-period"></div>
+        </section>
+
+        <div id="loading-state" class="loading-state" role="status">
+          <span class="loading-spinner"></span><span>正在整理全仓库存…</span>
+        </div>
+        <div id="error-state" class="error-state" role="alert" hidden>
+          <strong>库存数据暂时无法读取</strong><span id="error-message"></span>
+          <button class="button" id="retry-button" type="button">重新加载</button>
+        </div>
+
+        <div id="dashboard" hidden>
+          <section class="summary-grid" id="summary-grid" aria-label="库存汇总"></section>
+          <section class="warehouse-section" aria-labelledby="warehouse-title">
+            <div class="section-heading"><h2 id="warehouse-title">分仓概览</h2><span>可用库存 / 实际库存</span></div>
+            <div class="warehouse-grid" id="warehouse-grid"></div>
+          </section>
+
+          <section class="inventory-panel" aria-labelledby="inventory-title">
+            <div class="panel-heading">
+              <div><h2 id="inventory-title">SKU 库存明细</h2><p>点击商品查看库存曲线，置顶商品会始终排在最前面。</p></div>
+              <span class="result-count" id="result-count"></span>
+            </div>
+            <div class="toolbar">
+              <label class="search-field">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                <input id="search-input" type="search" placeholder="搜索 SKU、商品名称、规格或仓库" autocomplete="off" />
+              </label>
+              <label class="select-field"><span>库存状态</span><select id="status-filter"><option value="all">全部状态</option><option value="alerts">缺货与预警</option><option value="out">缺货</option><option value="critical">紧急</option><option value="warning">预警</option><option value="ok">正常</option><option value="inactive">无动销</option><option value="unknown">待观察</option></select></label>
+              <label class="select-field"><span>排序方式</span><select id="sort-select"><option value="sales">按销量排序</option><option value="name">按名称排序</option></select></label>
+              <button class="button button-quiet" id="clear-filters" type="button" hidden>清除筛选</button>
+            </div>
+            <div class="table-wrap">
+              <table class="inventory-table">
+                <thead><tr><th class="pin-column"><span class="sr-only">置顶</span></th><th class="product-column">商品 / SKU</th><th>分仓可用库存</th><th class="number">实际库存</th><th class="number">订单占有</th><th class="number">可用库存</th><th class="number">采购在途</th><th class="number">近 7 天销量</th><th class="number">日均销量</th><th class="number">预计可售</th><th>状态</th><th><span class="sr-only">详情</span></th></tr></thead>
+                <tbody id="inventory-body"></tbody>
+              </table>
+            </div>
+            <div class="table-empty" id="table-empty" hidden><strong>没有符合条件的 SKU</strong><span>试试调整搜索词或库存状态。</span></div>
+            <footer class="panel-footer"><span id="table-caption"></span><span>置顶与排序偏好已保存在当前浏览器</span></footer>
+          </section>
+
+          <aside class="method-note" aria-label="数据口径说明">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
+            <p><strong>数据口径：</strong>库存为聚水潭全部分仓合计；销量按每日实际库存的净减少估算，不是任何单一店铺的订单销量，补货不抵扣销量。近 7 天不足 7 天记录时按实际记录天数计算日均，只有 1 天记录时暂无法估算。库存净变化也可能包含调拨或人工调整。</p>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="site-footer"><span>亚都库存看板 · 全仓数据统一视图</span><span id="generated-at"></span></footer>
+    </div>
+
+    <dialog class="sku-dialog" id="sku-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-shell">
+        <header class="dialog-header"><div><div class="eyebrow">SKU INVENTORY DETAIL</div><h2 id="dialog-title"></h2><p id="dialog-subtitle"></p></div><button class="icon-button dialog-close" id="dialog-close" type="button" aria-label="关闭详情"><svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+        <div class="dialog-content">
+          <div class="dialog-metrics" id="dialog-metrics"></div>
+          <section class="trend-section" aria-labelledby="trend-title">
+            <div class="section-heading"><div><h3 id="trend-title">库存变化曲线</h3><span id="trend-caption"></span></div><div class="segmented-control" id="trend-range" aria-label="曲线时间范围"><button type="button" data-days="7">近 7 天</button><button type="button" data-days="30">近 30 天</button><button type="button" data-days="90">近 90 天</button></div></div>
+            <div class="chart-container" id="stock-chart"></div>
+            <div class="chart-empty" id="chart-empty" hidden>还没有库存曲线记录，后续每日更新后会逐步形成。</div>
+          </section>
+          <section class="dialog-warehouses" aria-labelledby="dialog-warehouse-title"><div class="section-heading"><h3 id="dialog-warehouse-title">分仓库存</h3><span>当前库存</span></div><div class="dialog-table-wrap"><table><thead><tr><th>仓库</th><th class="number">实际库存</th><th class="number">订单占有</th><th class="number">可用库存</th><th class="number">采购在途</th></tr></thead><tbody id="dialog-warehouse-body"></tbody></table></div></section>
+          <p class="dialog-note">曲线按每日各仓库存合计绘制，缺少记录的日期不会自动补值。</p>
+        </div>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <noscript><div class="noscript">请启用浏览器 JavaScript 后查看库存看板。</div></noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
