@@ -1,9 +1,8 @@
 import "./styles.css";
+import { formatDisplayNumber } from "./numbers.js";
 
 const storageKey = "yadu-inventory-dashboard:preferences:v1";
 const statusLabels = { out: "缺货", critical: "紧急", warning: "预警", ok: "正常", inactive: "无动销", unknown: "待观察" };
-const numberFormatter = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 });
-const decimalFormatter = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
 const nameCollator = new Intl.Collator("zh-CN", { numeric: true, sensitivity: "base" });
 const elements = {
   dashboard: document.querySelector("#dashboard"),
@@ -74,11 +73,7 @@ function escapeHtml(value) {
 }
 
 function formatQuantity(value) {
-  return value == null || Number.isNaN(Number(value)) ? "—" : numberFormatter.format(Number(value));
-}
-
-function formatDecimal(value) {
-  return value == null || Number.isNaN(Number(value)) ? "—" : decimalFormatter.format(Number(value));
+  return formatDisplayNumber(value);
 }
 
 function formatDateTime(value) {
@@ -113,7 +108,7 @@ function renderStatusFilter() {
     ["inactive", "无动销", summary.inactive],
     ["unknown", "待观察", summary.unknown],
   ];
-  elements.status.innerHTML = options.map(([value, label, count]) => `<button class="filter-chip" type="button" data-status="${value}"><span>${label}</span><b>${formatQuantity(count)}</b></button>`).join("");
+  elements.status.innerHTML = options.map(([value, label, count]) => `<button class="filter-chip status-${value}" type="button" data-status="${value}"><span>${label}</span><b>${formatQuantity(count)}</b></button>`).join("");
 }
 
 function syncControls() {
@@ -162,7 +157,7 @@ function rowHtml(row, pinnedIndex, pinnedCount) {
   const pinned = pinnedIndex >= 0;
   const reorderControls = pinned ? `<div class="reorder-controls"><button class="icon-button move-button" type="button" data-move="${escapeHtml(row.sku_code)}" data-direction="-1" aria-label="上移 ${escapeHtml(row.sku_code)}" title="上移" ${pinnedIndex === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-button move-button" type="button" data-move="${escapeHtml(row.sku_code)}" data-direction="1" aria-label="下移 ${escapeHtml(row.sku_code)}" title="下移" ${pinnedIndex === pinnedCount - 1 ? "disabled" : ""}>${icon("down")}</button></div>` : "";
   return `<tr class="${pinned ? "is-pinned" : ""}">
-    <td><div class="row-controls"><button class="icon-button pin-button ${pinned ? "is-active" : ""}" type="button" data-pin="${escapeHtml(row.sku_code)}" aria-pressed="${pinned}" aria-label="${pinned ? "取消置顶" : "置顶"} ${escapeHtml(row.sku_code)}" title="${pinned ? "取消置顶" : "置顶"}">${icon("pin")}</button>${reorderControls}</div></td>
+    <td><div class="row-controls">${reorderControls}<button class="icon-button pin-button ${pinned ? "is-active" : ""}" type="button" data-pin="${escapeHtml(row.sku_code)}" aria-pressed="${pinned}" aria-label="${pinned ? "取消置顶" : "置顶"} ${escapeHtml(row.sku_code)}" title="${pinned ? "取消置顶" : "置顶"}">${icon("pin")}</button></div></td>
     <td><button class="product-name sku-code" type="button" data-open="${escapeHtml(row.sku_code)}" title="查看 ${escapeHtml(row.sku_code)} 库存详情">${escapeHtml(row.sku_code)}</button></td>
     <td>${warehouseStockHtml(row)}</td>
     <td class="number ${quantityClass(row.actual_qty)}">${formatQuantity(row.actual_qty)}</td>
@@ -170,8 +165,8 @@ function rowHtml(row, pinnedIndex, pinnedCount) {
     <td class="number ${quantityClass(row.available_qty, true)}">${formatQuantity(row.available_qty)}</td>
     <td class="number ${quantityClass(row.purchase_qty)}">${formatQuantity(row.purchase_qty)}</td>
     <td class="number"><div class="sales-cell"><strong>${formatQuantity(row.sales_7)}</strong><span>${row.sales_days ? `${row.sales_days} 天库存记录` : "暂无库存记录"}</span></div></td>
-    <td class="number ${quantityClass(row.daily_sales)}">${formatDecimal(row.daily_sales)}</td>
-    <td class="number">${row.days_cover == null ? '<span class="muted-value">—</span>' : `${formatDecimal(row.days_cover)} 天`}</td>
+    <td class="number ${quantityClass(row.daily_sales)}">${formatQuantity(row.daily_sales)}</td>
+    <td class="number">${row.days_cover == null ? '<span class="muted-value">—</span>' : `${formatQuantity(row.days_cover)} 天`}</td>
     <td><span class="status-badge status-${escapeHtml(row.status)}">${statusLabels[row.status] || "待观察"}</span></td>
     <td><button class="icon-button detail-button" type="button" data-open="${escapeHtml(row.sku_code)}" aria-label="查看 ${escapeHtml(row.sku_code)} 库存曲线" title="查看库存曲线">${icon("arrow")}</button></td>
   </tr>`;
@@ -246,8 +241,10 @@ async function updateChart() {
   if (!rows.length) return;
   try {
     const { renderStockChart } = await import("./chart.js");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     if (request !== chartRequest || currentSku !== sku || !elements.dialog.open) return;
     chartController = renderStockChart(elements.chart, sku, days);
+    chartController?.resize();
   } catch (error) {
     console.error("库存曲线加载失败", error);
     elements.chart.hidden = true;
@@ -266,14 +263,14 @@ function openSku(code) {
     { label: "实际库存", value: formatQuantity(sku.actual_qty), unit: "件" },
     { label: "可用库存", value: formatQuantity(sku.available_qty), unit: "件" },
     { label: "近 7 天估算销量", value: formatQuantity(sku.sales_7), unit: `${sku.sales_days} 天记录` },
-    { label: "日均销量", value: formatDecimal(sku.daily_sales), unit: sku.days_cover == null ? "暂无法估算可售天数" : `预计可售 ${formatDecimal(sku.days_cover)} 天` },
+    { label: "日均销量", value: formatQuantity(sku.daily_sales), unit: sku.days_cover == null ? "暂无法估算可售天数" : `预计可售 ${formatQuantity(sku.days_cover)} 天` },
   ];
   elements.dialogMetrics.innerHTML = metrics.map((metric) => `<div class="dialog-metric"><span>${metric.label}</span><strong>${metric.value}</strong><small>${metric.unit}</small></div>`).join("");
   elements.dialogWarehouses.innerHTML = sku.warehouses.length ? sku.warehouses.map((stock) => `<tr><td>${escapeHtml(stock.warehouse_name)}</td><td class="number">${formatQuantity(stock.actual_qty)}</td><td class="number">${formatQuantity(stock.order_lock_qty)}</td><td class="number ${quantityClass(stock.available_qty, true)}">${formatQuantity(stock.available_qty)}</td><td class="number">${formatQuantity(stock.purchase_qty)}</td></tr>`).join("") : '<tr><td colspan="5" class="muted-value">暂无分仓库存记录</td></tr>';
   elements.chartEmpty.textContent = "还没有库存曲线记录，后续每日更新后会逐步形成。";
   elements.dialog.showModal();
   document.body.style.overflow = "hidden";
-  updateChart();
+  requestAnimationFrame(updateChart);
 }
 
 async function exportWorkbook() {

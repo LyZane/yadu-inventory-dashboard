@@ -2,6 +2,7 @@ import { init, use } from "echarts/core";
 import { LineChart } from "echarts/charts";
 import { DataZoomInsideComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+import { formatDisplayNumber } from "./numbers.js";
 
 use([LineChart, GridComponent, LegendComponent, TooltipComponent, DataZoomInsideComponent, CanvasRenderer]);
 
@@ -20,7 +21,7 @@ export function renderStockChart(element, sku, days) {
       borderWidth: 0,
       padding: [10, 12],
       textStyle: { color: "#fff", fontSize: 11 },
-      valueFormatter: (value) => value == null ? "无记录" : `${Number(value).toLocaleString("zh-CN", { maximumFractionDigits: 1 })} 件`,
+      valueFormatter: (value) => value == null ? "无记录" : `${formatDisplayNumber(value)} 件`,
     },
     xAxis: {
       type: "category",
@@ -34,7 +35,7 @@ export function renderStockChart(element, sku, days) {
       type: "value",
       scale: true,
       splitNumber: 4,
-      axisLabel: { color: "#98a2b3", fontSize: 10 },
+      axisLabel: { color: "#98a2b3", fontSize: 10, formatter: (value) => formatDisplayNumber(value) },
       splitLine: { lineStyle: { color: "#eef0f3", type: "dashed" } },
     },
     dataZoom: rows.length > 30 ? [{ type: "inside", start: 0, end: 100, zoomOnMouseWheel: false }] : [],
@@ -69,6 +70,9 @@ export function renderStockChart(element, sku, days) {
   const observer = new ResizeObserver(() => chart.resize());
   observer.observe(element);
   return {
+    resize() {
+      chart.resize();
+    },
     destroy() {
       observer.disconnect();
       chart.dispose();
