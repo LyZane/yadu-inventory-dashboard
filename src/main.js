@@ -10,12 +10,10 @@ const elements = {
   loading: document.querySelector("#loading-state"),
   error: document.querySelector("#error-state"),
   errorMessage: document.querySelector("#error-message"),
-  summary: document.querySelector("#summary-grid"),
-  warehouses: document.querySelector("#warehouse-grid"),
   body: document.querySelector("#inventory-body"),
   search: document.querySelector("#search-input"),
   status: document.querySelector("#status-filter"),
-  sort: document.querySelector("#sort-select"),
+  sort: document.querySelector("#sort-control"),
   clear: document.querySelector("#clear-filters"),
   result: document.querySelector("#result-count"),
   empty: document.querySelector("#table-empty"),
@@ -97,38 +95,43 @@ function icon(name) {
   const paths = {
     pin: '<path d="m9 4 6 0 1 6 3 3v1H5v-1l3-3 1-6Z"/><path d="M12 14v7"/>',
     arrow: '<path d="m9 5 7 7-7 7"/>',
-    box: '<path d="m4 7 8-4 8 4v10l-8 4-8-4V7Z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
-    available: '<path d="M20 7 9 18l-5-5"/><path d="M4 4h16v16H4z"/>',
-    actual: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-    purchase: '<path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>',
-    alert: '<path d="M10.3 4.1 2.6 18a2 2 0 0 0 1.8 3h15.2a2 2 0 0 0 1.8-3L13.7 4.1a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+    up: '<path d="m6 15 6-6 6 6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
   };
   return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${paths[name]}</svg>`;
 }
 
-function renderSummary() {
+function renderStatusFilter() {
   const summary = inventory.summary;
-  const cards = [
-    { label: "SKU 总数", value: formatQuantity(summary.total), foot: `覆盖 ${summary.warehouse_count} 个仓库`, icon: "box", tone: "blue" },
-    { label: "可用库存合计", value: formatQuantity(summary.available_total), foot: "所有分仓可用数之和", icon: "available", tone: "green" },
-    { label: "实际库存合计", value: formatQuantity(summary.actual_total), foot: `订单占有 ${formatQuantity(summary.locked_total)} 件`, icon: "actual", tone: "purple" },
-    { label: "采购在途", value: formatQuantity(summary.purchase_total), foot: "尚未入库的采购数量", icon: "purchase", tone: "blue" },
-    { label: "缺货与预警", value: formatQuantity(summary.alerts), foot: `缺货 ${summary.out} · 紧急 ${summary.critical} · 预警 ${summary.warning}`, icon: "alert", tone: "alert" },
+  const options = [
+    ["all", "全部", summary.total],
+    ["alerts", "缺货与预警", summary.alerts],
+    ["out", "缺货", summary.out],
+    ["critical", "紧急", summary.critical],
+    ["warning", "预警", summary.warning],
+    ["ok", "正常", summary.ok],
+    ["inactive", "无动销", summary.inactive],
+    ["unknown", "待观察", summary.unknown],
   ];
-  elements.summary.innerHTML = cards.map((card) => `<article class="summary-card ${card.tone}"><div class="summary-top"><span>${card.label}</span><span class="summary-icon">${icon(card.icon)}</span></div><div class="summary-value">${card.value}</div><div class="summary-foot">${card.foot}</div></article>`).join("");
+  elements.status.innerHTML = options.map(([value, label, count]) => `<button class="filter-chip" type="button" data-status="${value}"><span>${label}</span><b>${formatQuantity(count)}</b></button>`).join("");
 }
 
-function renderWarehouses() {
-  if (!inventory.warehouses.length) {
-    elements.warehouses.innerHTML = '<div class="warehouse-card"><span class="muted-value">暂无分仓记录</span></div>';
-    return;
-  }
-  elements.warehouses.innerHTML = inventory.warehouses.map((warehouse) => `<article class="warehouse-card"><div class="warehouse-name"><span title="${escapeHtml(warehouse.warehouse_name)}">${escapeHtml(warehouse.warehouse_name)}</span></div><div class="warehouse-quantities"><strong>${formatQuantity(warehouse.available_qty)}</strong><span>/ ${formatQuantity(warehouse.actual_qty)} 件</span></div><div class="warehouse-foot">${formatQuantity(warehouse.sku_count)} 个 SKU · 订单占有 ${formatQuantity(warehouse.order_lock_qty)}</div></article>`).join("");
+function syncControls() {
+  elements.status.querySelectorAll("[data-status]").forEach((button) => {
+    const active = button.dataset.status === preferences.status;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  elements.sort.querySelectorAll("[data-sort]").forEach((button) => {
+    const active = button.dataset.sort === preferences.sort;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 
 function filteredAndSortedRows() {
   const query = elements.search.value.trim().toLocaleLowerCase("zh-CN");
-  const pinned = new Set(preferences.pinned);
+  const pinnedOrder = new Map(preferences.pinned.map((code, index) => [code, index]));
   const rows = inventory.skus.filter((row) => {
     if (preferences.status === "alerts" && !["out", "critical", "warning"].includes(row.status)) return false;
     if (!["all", "alerts"].includes(preferences.status) && row.status !== preferences.status) return false;
@@ -137,13 +140,16 @@ function filteredAndSortedRows() {
     return text.includes(query);
   });
   return rows.sort((left, right) => {
-    const pinDifference = Number(pinned.has(right.sku_code)) - Number(pinned.has(left.sku_code));
-    if (pinDifference) return pinDifference;
-    if (preferences.sort === "name") {
-      return nameCollator.compare(left.item_name || left.sku_code, right.item_name || right.sku_code) || nameCollator.compare(left.sku_code, right.sku_code);
+    const leftPin = pinnedOrder.get(left.sku_code);
+    const rightPin = pinnedOrder.get(right.sku_code);
+    if (leftPin !== undefined || rightPin !== undefined) {
+      if (leftPin === undefined) return 1;
+      if (rightPin === undefined) return -1;
+      return leftPin - rightPin;
     }
+    if (preferences.sort === "name") return nameCollator.compare(left.sku_code, right.sku_code);
     const salesDifference = (right.sales_7 ?? -1) - (left.sales_7 ?? -1);
-    return salesDifference || nameCollator.compare(left.item_name || left.sku_code, right.item_name || left.sku_code);
+    return salesDifference || nameCollator.compare(left.sku_code, right.sku_code);
   });
 }
 
@@ -152,13 +158,12 @@ function warehouseStockHtml(row) {
   return `<div class="warehouse-stock">${row.warehouses.map((stock) => `<div class="warehouse-stock-line"><span title="${escapeHtml(stock.warehouse_name)}">${escapeHtml(stock.warehouse_name)}</span><b>${formatQuantity(stock.available_qty)}</b></div>`).join("")}</div>`;
 }
 
-function rowHtml(row) {
-  const pinned = preferences.pinned.includes(row.sku_code);
-  const name = row.item_name || "未命名商品";
-  const properties = [row.item_code, row.properties].filter(Boolean).join(" · ");
+function rowHtml(row, pinnedIndex, pinnedCount) {
+  const pinned = pinnedIndex >= 0;
+  const reorderControls = pinned ? `<div class="reorder-controls"><button class="icon-button move-button" type="button" data-move="${escapeHtml(row.sku_code)}" data-direction="-1" aria-label="上移 ${escapeHtml(row.sku_code)}" title="上移" ${pinnedIndex === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-button move-button" type="button" data-move="${escapeHtml(row.sku_code)}" data-direction="1" aria-label="下移 ${escapeHtml(row.sku_code)}" title="下移" ${pinnedIndex === pinnedCount - 1 ? "disabled" : ""}>${icon("down")}</button></div>` : "";
   return `<tr class="${pinned ? "is-pinned" : ""}">
-    <td><button class="icon-button pin-button ${pinned ? "is-active" : ""}" type="button" data-pin="${escapeHtml(row.sku_code)}" aria-pressed="${pinned}" aria-label="${pinned ? "取消置顶" : "置顶"} ${escapeHtml(row.sku_code)}" title="${pinned ? "取消置顶" : "置顶"}">${icon("pin")}</button></td>
-    <td><div class="product-cell"><button class="product-name" type="button" data-open="${escapeHtml(row.sku_code)}" title="查看 ${escapeHtml(name)} 库存详情">${escapeHtml(name)}</button><div class="product-meta"><span class="sku-code">${escapeHtml(row.sku_code)}</span>${properties ? `<span class="product-properties" title="${escapeHtml(properties)}">${escapeHtml(properties)}</span>` : ""}${row.enabled ? "" : '<span class="disabled-badge">已停用</span>'}</div></div></td>
+    <td><div class="row-controls"><button class="icon-button pin-button ${pinned ? "is-active" : ""}" type="button" data-pin="${escapeHtml(row.sku_code)}" aria-pressed="${pinned}" aria-label="${pinned ? "取消置顶" : "置顶"} ${escapeHtml(row.sku_code)}" title="${pinned ? "取消置顶" : "置顶"}">${icon("pin")}</button>${reorderControls}</div></td>
+    <td><button class="product-name sku-code" type="button" data-open="${escapeHtml(row.sku_code)}" title="查看 ${escapeHtml(row.sku_code)} 库存详情">${escapeHtml(row.sku_code)}</button></td>
     <td>${warehouseStockHtml(row)}</td>
     <td class="number ${quantityClass(row.actual_qty)}">${formatQuantity(row.actual_qty)}</td>
     <td class="number ${quantityClass(row.order_lock_qty)}">${formatQuantity(row.order_lock_qty)}</td>
@@ -174,8 +179,10 @@ function rowHtml(row) {
 
 function renderTable() {
   if (!inventory) return;
+  syncControls();
   visibleRows = filteredAndSortedRows();
-  elements.body.innerHTML = visibleRows.map(rowHtml).join("");
+  const pinnedRows = visibleRows.filter((row) => preferences.pinned.includes(row.sku_code)).map((row) => row.sku_code);
+  elements.body.innerHTML = visibleRows.map((row) => rowHtml(row, pinnedRows.indexOf(row.sku_code), pinnedRows.length)).join("");
   elements.result.textContent = `${visibleRows.length} 个 SKU`;
   elements.caption.textContent = `当前显示 ${visibleRows.length} 个，全部 ${inventory.skus.length} 个 SKU`;
   elements.empty.hidden = visibleRows.length > 0;
@@ -198,6 +205,20 @@ function togglePin(code) {
   savePreferences();
   renderTable();
   const button = [...elements.body.querySelectorAll("[data-pin]")].find((item) => item.dataset.pin === code);
+  button?.focus();
+}
+
+function movePinned(code, direction) {
+  const pinnedRows = visibleRows.filter((row) => preferences.pinned.includes(row.sku_code)).map((row) => row.sku_code);
+  const currentIndex = pinnedRows.indexOf(code);
+  const targetCode = pinnedRows[currentIndex + direction];
+  if (currentIndex < 0 || !targetCode) return;
+  const currentPosition = preferences.pinned.indexOf(code);
+  const targetPosition = preferences.pinned.indexOf(targetCode);
+  [preferences.pinned[currentPosition], preferences.pinned[targetPosition]] = [preferences.pinned[targetPosition], preferences.pinned[currentPosition]];
+  savePreferences();
+  renderTable();
+  const button = [...elements.body.querySelectorAll("[data-move]")].find((item) => item.dataset.move === code && Number(item.dataset.direction) === direction);
   button?.focus();
 }
 
@@ -287,13 +308,10 @@ async function loadInventory() {
     const data = await response.json();
     if (!Array.isArray(data.skus) || !Array.isArray(data.warehouses) || !data.summary) throw new Error("数据格式不完整");
     inventory = data;
-    elements.sort.value = preferences.sort;
-    elements.status.value = preferences.status;
     elements.stockUpdated.textContent = `库存更新于 ${formatDateTime(data.stock_updated_at)}`;
     elements.generatedAt.textContent = `页面数据生成于 ${formatDateTime(data.generated_at)}`;
     elements.salesPeriod.textContent = `销量估算范围：${data.sales_start} 至 ${data.sales_end}`;
-    renderSummary();
-    renderWarehouses();
+    renderStatusFilter();
     renderTable();
     elements.dashboard.hidden = false;
     elements.export.disabled = false;
@@ -307,6 +325,11 @@ async function loadInventory() {
 }
 
 elements.body.addEventListener("click", (event) => {
+  const move = event.target.closest("[data-move]");
+  if (move && !move.disabled) {
+    movePinned(move.dataset.move, Number(move.dataset.direction));
+    return;
+  }
   const pin = event.target.closest("[data-pin]");
   if (pin) {
     togglePin(pin.dataset.pin);
@@ -316,20 +339,23 @@ elements.body.addEventListener("click", (event) => {
   if (open) openSku(open.dataset.open);
 });
 elements.search.addEventListener("input", renderTable);
-elements.status.addEventListener("change", () => {
-  preferences.status = elements.status.value;
+elements.status.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-status]");
+  if (!button) return;
+  preferences.status = button.dataset.status;
   savePreferences();
   renderTable();
 });
-elements.sort.addEventListener("change", () => {
-  preferences.sort = elements.sort.value;
+elements.sort.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-sort]");
+  if (!button) return;
+  preferences.sort = button.dataset.sort;
   savePreferences();
   renderTable();
 });
 elements.clear.addEventListener("click", () => {
   elements.search.value = "";
   preferences.status = "all";
-  elements.status.value = "all";
   savePreferences();
   renderTable();
   elements.search.focus();

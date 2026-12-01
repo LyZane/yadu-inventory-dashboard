@@ -47,15 +47,9 @@
         </div>
 
         <div id="dashboard" hidden>
-          <section class="summary-grid" id="summary-grid" aria-label="库存汇总"></section>
-          <section class="warehouse-section" aria-labelledby="warehouse-title">
-            <div class="section-heading"><h2 id="warehouse-title">分仓概览</h2><span>可用库存 / 实际库存</span></div>
-            <div class="warehouse-grid" id="warehouse-grid"></div>
-          </section>
-
           <section class="inventory-panel" aria-labelledby="inventory-title">
             <div class="panel-heading">
-              <div><h2 id="inventory-title">SKU 库存明细</h2><p>点击商品查看库存曲线，置顶商品会始终排在最前面。</p></div>
+              <div><h2 id="inventory-title">SKU 库存明细</h2><p>点击 SKU 查看库存曲线；置顶后可使用箭头调整顺序。</p></div>
               <span class="result-count" id="result-count"></span>
             </div>
             <div class="toolbar">
@@ -63,18 +57,18 @@
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
                 <input id="search-input" type="search" placeholder="搜索 SKU、商品名称、规格或仓库" autocomplete="off" />
               </label>
-              <label class="select-field"><span>库存状态</span><select id="status-filter"><option value="all">全部状态</option><option value="alerts">缺货与预警</option><option value="out">缺货</option><option value="critical">紧急</option><option value="warning">预警</option><option value="ok">正常</option><option value="inactive">无动销</option><option value="unknown">待观察</option></select></label>
-              <label class="select-field"><span>排序方式</span><select id="sort-select"><option value="sales">按销量排序</option><option value="name">按名称排序</option></select></label>
+              <div class="sort-control" id="sort-control" role="group" aria-label="排序方式"><button type="button" data-sort="sales">按销量</button><button type="button" data-sort="name">按名称</button></div>
               <button class="button button-quiet" id="clear-filters" type="button" hidden>清除筛选</button>
             </div>
+            <div class="status-filter" id="status-filter" role="group" aria-label="按库存状态筛选"></div>
             <div class="table-wrap">
               <table class="inventory-table">
-                <thead><tr><th class="pin-column"><span class="sr-only">置顶</span></th><th class="product-column">商品 / SKU</th><th>分仓可用库存</th><th class="number">实际库存</th><th class="number">订单占有</th><th class="number">可用库存</th><th class="number">采购在途</th><th class="number">近 7 天销量</th><th class="number">日均销量</th><th class="number">预计可售</th><th>状态</th><th><span class="sr-only">详情</span></th></tr></thead>
+                <thead><tr><th class="pin-column"><span class="sr-only">置顶与顺序</span></th><th class="product-column">SKU</th><th>分仓可用库存</th><th class="number">实际库存</th><th class="number">订单占有</th><th class="number">可用库存</th><th class="number">采购在途</th><th class="number">近 7 天销量</th><th class="number">日均销量</th><th class="number">预计可售</th><th>状态</th><th><span class="sr-only">详情</span></th></tr></thead>
                 <tbody id="inventory-body"></tbody>
               </table>
             </div>
             <div class="table-empty" id="table-empty" hidden><strong>没有符合条件的 SKU</strong><span>试试调整搜索词或库存状态。</span></div>
-            <footer class="panel-footer"><span id="table-caption"></span><span>置顶与排序偏好已保存在当前浏览器</span></footer>
+            <footer class="panel-footer"><span id="table-caption"></span><span>筛选、排序与置顶顺序已保存在当前浏览器</span></footer>
           </section>
 
           <aside class="method-note" aria-label="数据口径说明">
