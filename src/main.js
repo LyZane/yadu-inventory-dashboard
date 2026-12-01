@@ -28,6 +28,7 @@ const elements = {
   dialogMetrics: document.querySelector("#dialog-metrics"),
   dialogWarehouses: document.querySelector("#dialog-warehouse-body"),
   chart: document.querySelector("#stock-chart"),
+  chartLoading: document.querySelector("#chart-loading"),
   chartEmpty: document.querySelector("#chart-empty"),
   trendCaption: document.querySelector("#trend-caption"),
   trendRange: document.querySelector("#trend-range"),
@@ -237,6 +238,7 @@ async function updateChart() {
   });
   elements.trendCaption.textContent = rows.length ? `所选范围内共 ${rows.length} 天库存记录` : "暂无记录";
   elements.chart.hidden = !rows.length;
+  elements.chartLoading.hidden = !rows.length;
   elements.chartEmpty.hidden = rows.length > 0;
   if (!rows.length) return;
   try {
@@ -245,8 +247,11 @@ async function updateChart() {
     if (request !== chartRequest || currentSku !== sku || !elements.dialog.open) return;
     chartController = renderStockChart(elements.chart, sku, days);
     chartController?.resize();
+    elements.chartLoading.hidden = true;
   } catch (error) {
+    if (request !== chartRequest || currentSku !== sku || !elements.dialog.open) return;
     console.error("库存曲线加载失败", error);
+    elements.chartLoading.hidden = true;
     elements.chart.hidden = true;
     elements.chartEmpty.hidden = false;
     elements.chartEmpty.textContent = "库存曲线加载失败，请关闭详情后重试。";

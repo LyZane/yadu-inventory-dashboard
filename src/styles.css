@@ -167,7 +167,9 @@ h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.25; letter-spacing: -.035
 .segmented-control { display: inline-flex; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: #f2f4f7; }
 .segmented-control button { padding: 5px 9px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 10px; }
 .segmented-control button.is-active { color: #1d2939; background: #fff; box-shadow: 0 1px 3px rgba(16, 24, 40, .12); font-weight: 600; }
-.chart-container { height: 310px; margin-top: 12px; }
+.chart-container { position: relative; height: 310px; margin-top: 12px; }
+.chart-canvas { width: 100%; height: 100%; }
+.chart-loading { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: var(--muted); font-size: 12px; }
 .chart-empty { height: 250px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 9px; color: var(--muted); font-size: 12px; text-align: center; }
 .dialog-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; }
 .dialog-table-wrap table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 11px; }

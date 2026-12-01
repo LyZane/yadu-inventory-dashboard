@@ -89,7 +89,10 @@
           <div class="dialog-metrics" id="dialog-metrics"></div>
           <section class="trend-section" aria-labelledby="trend-title">
             <div class="section-heading"><div><h3 id="trend-title">库存变化曲线</h3><span id="trend-caption"></span></div><div class="segmented-control" id="trend-range" aria-label="曲线时间范围"><button type="button" data-days="7">近 7 天</button><button type="button" data-days="30">近 30 天</button><button type="button" data-days="90">近 90 天</button></div></div>
-            <div class="chart-container" id="stock-chart"></div>
+            <div class="chart-container">
+              <div class="chart-canvas" id="stock-chart"></div>
+              <div class="chart-loading" id="chart-loading" role="status" aria-live="polite" hidden><span class="loading-spinner" aria-hidden="true"></span><span>正在加载库存曲线…</span></div>
+            </div>
             <div class="chart-empty" id="chart-empty" hidden>还没有库存曲线记录，后续每日更新后会逐步形成。</div>
           </section>
           <section class="dialog-warehouses" aria-labelledby="dialog-warehouse-title"><div class="section-heading"><h3 id="dialog-warehouse-title">分仓库存</h3><span>当前库存</span></div><div class="dialog-table-wrap"><table><thead><tr><th>仓库</th><th class="number">实际库存</th><th class="number">订单占有</th><th class="number">可用库存</th><th class="number">采购在途</th></tr></thead><tbody id="dialog-warehouse-body"></tbody></table></div></section>
